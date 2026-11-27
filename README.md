@@ -2,7 +2,7 @@
 
 EvidenceGate is a local-first review desk for checking agent deliverables with Telegraph Miner `5530`. It creates a human-readable report with selected Intent responses, Engine-reported costs, response times, and signal hashes where returned. For each returned signal hash it also makes a separate read-only lookup and records the node's own hash-verification result, whether the intent and miner match the request, and whether the stored result matches the displayed receipt when available. This node-reported integrity check does not establish answer accuracy, source relevance, evaluation, or scoring. Signal lookup errors do not change the paid call's result. It sums costs only when every call includes a usable Engine-reported amount; otherwise the total is `Unavailable`. The same review engine is exposed as an MCP tool for OpenClaw and other compatible clients.
 
-It never decides that work passed, approves a marketplace payment, or moves escrow. The exact-text check is a presence signal only; it does not establish that a criterion was actually met. Human reviewers can assess each acceptance criterion separately and export their local assessment with the receipt.
+It never decides that work passed, approves a marketplace payment, or moves escrow. The exact-text check is a presence signal only; it does not establish that a criterion was actually met. Human reviewers can assess each acceptance criterion separately and export their local assessment with the receipt. They can optionally save up to eight receipts in this browser for later review; saved entries omit the task brief and deliverable.
 
 ## Telegraph Discord opportunity fit
 
@@ -28,7 +28,7 @@ Workflow profiles provide suggested checks, but selecting a profile does not sen
 
 An existing EvidenceGate JSON receipt can be loaded in the browser to review it locally, without a paid Telegraph request. Use **Verify signal records · read-only** to look up its returned hashes without repeating the paid calls. The lookup does not send the API key; it compares the stored result with the receipt, records the node's integrity flag, checks miner/Intent metadata, and displays the source titles and excerpts recorded in the signal when available. Reviewers can mark each source as supporting, contradicting, unrelated, or inconclusive. These annotations remain in browser memory and are included only in the JSON, Markdown, and copied-summary exports. EvidenceGate does not judge source relevance or accuracy. This is not a local re-computation of the hash or a quality/scoring check. The app re-assesses Fact Check completeness for older receipts that do not yet include that warning.
 
-Reviewers can assess each acceptance criterion as met, partially met, unmet, or unable to verify, and can record evidence notes and an overall conclusion. For image and video checks, they can open the submitted public asset in a separate tab and inspect it against the task requirements. EvidenceGate does not score visual quality or verify every frame. These annotations stay in browser memory, are never sent to Telegraph, and appear in exports only when the receipt is downloaded or copied. They do not modify the Miner’s answer or declare that work passed.
+Reviewers can assess each acceptance criterion as met, partially met, unmet, or unable to verify, and can record evidence notes and an overall conclusion. For image and video checks, they can open the submitted public asset in a separate tab and inspect it against the task requirements. EvidenceGate does not score visual quality or verify every frame. Annotations stay in page memory until the receipt is downloaded or copied. The reviewer can separately choose **Save on this device** to keep the receipt and annotations in browser storage; that action omits the task brief and deliverable, asks for confirmation, and does not contact Telegraph. Saved receipts may still contain criteria, case references, provider results, source excerpts, and reviewer notes. Browser storage is not encrypted or synchronized, and users can delete individual entries or clear the library. These annotations do not modify the Miner’s answer or declare that work passed.
 
 When Fact Check has insufficient evidence, the page can prepare a separate `WEB_SEARCH_GENERAL` request using the same claim. It only fills the form; it does not call Telegraph. The user must review it, reconfirm the paid-request notice, and submit separately.
 
@@ -47,7 +47,7 @@ export TELEGRAPH_API_KEY
 npm start
 ```
 
-Press Ctrl+C to stop the app, then run `unset TELEGRAPH_API_KEY`. Do not paste the key into the browser, source files, or a committed configuration. The default address is `http://127.0.0.1:4173`; the service binds to loopback and does not persist reviews. The status indicator confirms only that a key string is loaded; it does not validate the key, balance, or upstream access. The key is used by the server only and is never returned by `/api/health`.
+Press Ctrl+C to stop the app, then run `unset TELEGRAPH_API_KEY`. Do not paste the key into the browser, source files, or a committed configuration. The default address is `http://127.0.0.1:4173`; the service binds to loopback and does not persist reviews on the server. Browser-local saved receipts remain in that browser until deleted. The status indicator confirms only that a key string is loaded; it does not validate the key, balance, or upstream access. The key is used by the server only and is never returned by `/api/health`.
 
 Optional settings:
 
@@ -76,7 +76,7 @@ The stdio server exposes `review_agent_work` for OpenClaw and Hermes. Use the ow
 
 ## Privacy and operational limits
 
-- No database, analytics, or automatic report upload is used. A report stays in the browser until the user downloads or copies it.
+- No database, analytics, or automatic report upload is used. A report stays in page memory unless the user downloads it or explicitly saves it in browser storage. Saved receipts omit the task brief and deliverable, but may contain provider responses, source excerpts, and reviewer notes; browser storage is not encrypted.
 - Do not submit secrets, private source code, confidential company information, private evaluation material, or answer keys. Telegraph requests may be visible in platform feeds; review the platform's disclosure rules before using sensitive material.
 - The image and video URL is sent to Telegraph. EvidenceGate itself does not fetch or resolve the URL; its checks reject obvious local hostnames and IP literals but cannot verify the destination behind a DNS name.
 - The browser cannot trigger a review on page load. A user must select checks, confirm paid requests, and submit.

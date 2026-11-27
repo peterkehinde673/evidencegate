@@ -8,6 +8,11 @@ const resultsSection = document.querySelector("#results");
 let latestReport = null;
 let latestInput = null;
 let latestClaim = null;
+let latestReviewId = null;
+const reviewLibraryKey = "evidencegate.review-library.v1";
+const reviewLibraryMaxEntries = 8;
+const reviewLibraryMaxEntryChars = 300_000;
+const reviewLibraryMaxChars = 1_800_000;
 const reviewerConclusions = new Set(["not_assessed", "supports", "mixed", "contradicts", "insufficient_evidence", "inconclusive"]);
 const reviewerConclusionLabels = {
   not_assessed: "Not assessed",
@@ -256,8 +261,80 @@ function fileTimestamp(value) {
   return Number.isFinite(date.getTime()) ? date.toISOString().replaceAll(":", "-") : "receipt";
 }
 
-function renderReport(report, submittedInput) {
+function readReviewLibrary() {
+  const value = localStorage.getItem(reviewLibraryKey);
+  if (!value) return [];
+  const parsed = JSON.parse(value);
+  if (!Array.isArray(parsed)) throw new Error("The saved review library is unreadable. Remove it and save reviews again.");
+  return parsed.filter(entry => entry && typeof entry.id === "string" && entry.report?.application === "EvidenceGate");
+}
+
+function renderReviewLibrary() {
+  const list = document.querySelector("#saved-review-list");
+  const status = document.querySelector("#review-library-status");
+  const clearButton = document.querySelector("#clear-review-library");
+  list.replaceChildren();
+  try {
+    const entries = readReviewLibrary();
+    clearButton.disabled = entries.length === 0;
+    status.textContent = entries.length ? `${entries.length} saved review${entries.length === 1 ? "" : "s"} · stored on this device` : "No reviews saved.";
+    for (const entry of entries) {
+      const card = document.createElement("article");
+      card.className = "saved-review-card";
+      const info = document.createElement("div");
+      const report = entry.report;
+      const caseReference = report.case_reference ? ` · ${report.case_reference}` : "";
+      appendText(info, "strong", "", `${report.mission_label || "EvidenceGate review"}${caseReference}`);
+      const generated = Number.isFinite(Date.parse(report.generated_at)) ? new Date(report.generated_at).toLocaleString() : "time unavailable";
+      const saved = Number.isFinite(Date.parse(entry.saved_at)) ? new Date(entry.saved_at).toLocaleDateString() : "saved date unavailable";
+      appendText(info, "small", "", `${generated} · ${report.calls?.length || 0} check(s) · saved ${saved}`);
+      const actions = document.createElement("div");
+      actions.className = "saved-review-actions";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "text-button";
+      open.textContent = "Open";
+      open.addEventListener("click", () => {
+        try {
+          const normalized = normalizeReceipt(structuredClone(entry.report));
+          renderReport(normalized, inputFromReceipt(normalized), entry.id);
+          resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+          document.querySelector("#local-save-status").hidden = true;
+        } catch (error) {
+          status.textContent = error.message || "This saved review could not be opened.";
+        }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "text-button danger";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", () => {
+        if (!window.confirm("Delete this saved review from this browser?")) return;
+        try {
+          const currentEntries = readReviewLibrary();
+          localStorage.setItem(reviewLibraryKey, JSON.stringify(currentEntries.filter(item => item.id !== entry.id)));
+          if (latestReviewId === entry.id) {
+            latestReviewId = null;
+            document.querySelector("#save-review-local").textContent = "Save on this device";
+          }
+          renderReviewLibrary();
+        } catch {
+          status.textContent = "The browser could not update its saved review library.";
+        }
+      });
+      actions.append(open, remove);
+      card.append(info, actions);
+      list.append(card);
+    }
+  } catch {
+    clearButton.disabled = false;
+    status.textContent = "Browser storage is unavailable or unreadable. Use Remove all to reset it, or download receipts.";
+  }
+}
+
+function renderReport(report, submittedInput, reviewId = null) {
   latestReport = report;
+  latestReviewId = reviewId;
   report.criterion_assessments = normalizeCriterionAssessments(report.criterion_assessments, report.acceptance_criteria_text_presence || []);
   latestInput = submittedInput;
   latestClaim = nonEmptyLines(submittedInput?.claims || "")[0] || report.calls.find(item => item.intent === "FACT_CHECK_GENERAL")?.result?.claim || null;
@@ -265,6 +342,8 @@ function renderReport(report, submittedInput) {
   verifySignalsButton.hidden = !report.calls.some(item => typeof item.signal_hash === "string");
   verifySignalsButton.disabled = false;
   verifySignalsButton.textContent = "Verify signal records · read-only";
+  document.querySelector("#save-review-local").textContent = latestReviewId ? "Update saved review" : "Save on this device";
+  document.querySelector("#local-save-status").hidden = true;
   document.querySelector("#signal-verify-status").hidden = true;
   resultsSection.hidden = false;
   const statusTitles = {
@@ -528,6 +607,47 @@ receiptFile.addEventListener("change", async () => {
   }
 });
 
+document.querySelector("#save-review-local").addEventListener("click", () => {
+  if (!latestReport) return;
+  const status = document.querySelector("#local-save-status");
+  const action = latestReviewId ? "update this saved receipt" : "save this receipt";
+  if (!window.confirm(`Save the Telegraph receipt and reviewer annotations in this browser? This will ${action}. The task brief and deliverable will be omitted, but criteria, case references, provider results, source excerpts, and reviewer notes may remain. Browser storage is not encrypted; avoid sensitive data.`)) return;
+  try {
+    const report = structuredClone(latestReport);
+    delete report.local_context;
+    const reportJson = JSON.stringify(report);
+    if (reportJson.length > reviewLibraryMaxEntryChars) throw new Error("This receipt is too large for the local review library. Download it instead.");
+    const entries = readReviewLibrary();
+    const id = latestReviewId || `review-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const entry = { id, saved_at: new Date().toISOString(), report };
+    const updated = [entry, ...entries.filter(item => item.id !== id)].slice(0, reviewLibraryMaxEntries);
+    const serialized = JSON.stringify(updated);
+    if (serialized.length > reviewLibraryMaxChars) throw new Error("The local review library is full. Delete an older review or download this receipt instead.");
+    localStorage.setItem(reviewLibraryKey, serialized);
+    latestReviewId = id;
+    document.querySelector("#save-review-local").textContent = "Update saved review";
+    status.hidden = false;
+    status.textContent = "Saved on this device. The task brief and deliverable were omitted; no data was sent to Telegraph.";
+    renderReviewLibrary();
+  } catch (error) {
+    status.hidden = false;
+    status.textContent = error.message || "The browser could not save this review.";
+  }
+});
+
+document.querySelector("#clear-review-library").addEventListener("click", () => {
+  if (!window.confirm("Remove all saved EvidenceGate reviews from this browser? This cannot be undone.")) return;
+  try {
+    localStorage.removeItem(reviewLibraryKey);
+    latestReviewId = null;
+    document.querySelector("#save-review-local").textContent = "Save on this device";
+    document.querySelector("#local-save-status").hidden = true;
+    renderReviewLibrary();
+  } catch {
+    document.querySelector("#review-library-status").textContent = "The browser could not remove its saved reviews.";
+  }
+});
+
 document.querySelector("#load-suggested").addEventListener("click", () => {
   const desired = new Set(suggestedChecks[mission.value] || []);
   for (const check of checks) check.checked = desired.has(check.value);
@@ -605,7 +725,7 @@ document.querySelector("#verify-signals").addEventListener("click", async event 
         return { ...item, signal_verification: { ...verification, recorded_evidence: recordedEvidence } };
       })
     };
-    renderReport(latestReport, latestInput);
+    renderReport(latestReport, latestInput, latestReviewId);
     status.hidden = false;
     status.textContent = `Checked ${body.checks.length} signal record${body.checks.length === 1 ? "" : "s"}. The node check does not establish answer accuracy or scoring.`;
   } catch (error) {
@@ -790,4 +910,5 @@ fetch("/api/health").then(response => response.json()).then(status => {
   document.querySelector(".live-dot").classList.toggle("ready", status.paid_requests_configured);
 }).catch(() => { document.querySelector("#connection-status").textContent = "Local service unavailable"; });
 
+renderReviewLibrary();
 updateFormState();
