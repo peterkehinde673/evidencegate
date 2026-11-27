@@ -237,6 +237,20 @@ function normalizeCriterionAssessments(value, criteria) {
   });
 }
 
+function safeReviewAssetUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    const ipLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
+    if (url.protocol !== "https:" || url.username || url.password || !host || ipLiteral ||
+        host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function fileTimestamp(value) {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toISOString().replaceAll(":", "-") : "receipt";
@@ -282,6 +296,23 @@ function renderReport(report, submittedInput) {
   else {
     appendText(criteria, "h3", "criteria-heading", "Acceptance criteria · human review");
     appendText(criteria, "p", "criteria-instruction", "Text presence is checked automatically. Assess whether the deliverable actually meets each criterion; these notes stay in this browser and appear only in exported receipts.");
+  }
+  if (submittedInput?.checks?.includes("media_verification")) {
+    const assetUrl = safeReviewAssetUrl(submittedInput.assetUrl);
+    if (assetUrl) {
+      const assetReview = document.createElement("div");
+      assetReview.className = "asset-human-review";
+      const kind = submittedInput.assetKind === "video" ? "video" : "image";
+      appendText(assetReview, "strong", "", `Creative asset · ${kind} · human inspection`);
+      appendText(assetReview, "p", "", "Open the source asset to compare it with the task requirements. EvidenceGate does not score visual quality or verify every frame.");
+      const link = document.createElement("a");
+      link.href = assetUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer nofollow";
+      link.textContent = `Open source ${kind} in a new tab`;
+      assetReview.append(link);
+      criteria.append(assetReview);
+    }
   }
   for (const [index, item] of report.acceptance_criteria_text_presence.entries()) {
     const row = document.createElement("article");
