@@ -84,4 +84,4 @@ The stdio server exposes `review_agent_work` for OpenClaw and Hermes. Use the ow
 
 ## Current scope
 
-This is a local prototype in the miner repository. Tencent ADP and Virtuals ACP are not connected, no wallet or escrow actions are implemented, and no public deployment is configured. Those integrations need their own credentials, platform-specific consent, and a separately reviewed implementation before they can be represented as live features.
+This app-only public repository contains the EvidenceGate source; the miner repository is separate. The app still runs locally. Tencent ADP and Virtuals ACP are not connected, no wallet or escrow actions are implemented, and no public deployment is configured. Those integrations need their own credentials, platform-specific consent, and a separately reviewed implementation before they can be represented as live features.
