@@ -2,7 +2,7 @@
 
 EvidenceGate is a local-first review desk for checking agent deliverables with Telegraph Miner `5530`. It creates a human-readable report with selected Intent responses, Engine-reported costs, response times, and signal hashes where returned. For each returned signal hash it also makes a separate read-only lookup and records the node's own hash-verification result, whether the intent and miner match the request, and whether the stored result matches the displayed receipt when available. This node-reported integrity check does not establish answer accuracy, source relevance, evaluation, or scoring. Signal lookup errors do not change the paid call's result. It sums costs only when every call includes a usable Engine-reported amount; otherwise the total is `Unavailable`. The same review engine is exposed as an MCP tool for OpenClaw and other compatible clients.
 
-It never decides that work passed, approves a marketplace payment, or moves escrow. Acceptance criteria are checked only for exact text presence in the submitted deliverable; that check does not establish that a criterion was actually met.
+It never decides that work passed, approves a marketplace payment, or moves escrow. The exact-text check is a presence signal only; it does not establish that a criterion was actually met. Human reviewers can assess each acceptance criterion separately and export their local assessment with the receipt.
 
 ## Telegraph Discord opportunity fit
 
@@ -28,7 +28,7 @@ Workflow profiles provide suggested checks, but selecting a profile does not sen
 
 An existing EvidenceGate JSON receipt can be loaded in the browser to review it locally, without a paid Telegraph request. Use **Verify signal records · read-only** to look up its returned hashes without repeating the paid calls. The lookup does not send the API key; it compares the stored result with the receipt, records the node's integrity flag, checks miner/Intent metadata, and displays the source titles and excerpts recorded in the signal when available. Reviewers can mark each source as supporting, contradicting, unrelated, or inconclusive. These annotations remain in browser memory and are included only in the JSON, Markdown, and copied-summary exports. EvidenceGate does not judge source relevance or accuracy. This is not a local re-computation of the hash or a quality/scoring check. The app re-assesses Fact Check completeness for older receipts that do not yet include that warning.
 
-Reviewers can also record an overall conclusion and rationale on the currently loaded receipt. This annotation stays in browser memory, is never sent to Telegraph, and appears in exports only when the receipt is downloaded or copied. It does not modify the miner's answer or declare that work passed.
+Reviewers can assess each acceptance criterion as met, partially met, unmet, or unable to verify, and can record evidence notes and an overall conclusion. These annotations stay in browser memory, are never sent to Telegraph, and appear in exports only when the receipt is downloaded or copied. They do not modify the Miner’s answer or declare that work passed.
 
 When Fact Check has insufficient evidence, the page can prepare a separate `WEB_SEARCH_GENERAL` request using the same claim. It only fills the form; it does not call Telegraph. The user must review it, reconfirm the paid-request notice, and submit separately.
 

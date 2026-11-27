@@ -17,6 +17,14 @@ const reviewerConclusionLabels = {
   insufficient_evidence: "Insufficient evidence",
   inconclusive: "Inconclusive / needs more review"
 };
+const criterionAssessmentLabels = {
+  not_assessed: "Not assessed",
+  meets: "Meets",
+  partially_meets: "Partially meets",
+  does_not_meet: "Does not meet",
+  unable_to_verify: "Unable to verify"
+};
+const criterionAssessmentStatuses = new Set(Object.keys(criterionAssessmentLabels));
 
 const hints = {
   agent_verification: "Check a task result and see what is present, missing, or still needs a person to verify.",
@@ -217,6 +225,18 @@ function normalizeReviewerAssessment(value) {
   return { conclusion, rationale, assessed_at: assessedAt };
 }
 
+function normalizeCriterionAssessments(value, criteria) {
+  const saved = Array.isArray(value) ? value : [];
+  return criteria.map(item => {
+    const previous = saved.find(entry => entry && typeof entry === "object" && entry.criterion === item.criterion);
+    return {
+      criterion: item.criterion,
+      status: criterionAssessmentStatuses.has(previous?.status) ? previous.status : "not_assessed",
+      notes: typeof previous?.notes === "string" ? previous.notes.slice(0, 1000) : ""
+    };
+  });
+}
+
 function fileTimestamp(value) {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toISOString().replaceAll(":", "-") : "receipt";
@@ -224,6 +244,7 @@ function fileTimestamp(value) {
 
 function renderReport(report, submittedInput) {
   latestReport = report;
+  report.criterion_assessments = normalizeCriterionAssessments(report.criterion_assessments, report.acceptance_criteria_text_presence || []);
   latestInput = submittedInput;
   latestClaim = nonEmptyLines(submittedInput?.claims || "")[0] || report.calls.find(item => item.intent === "FACT_CHECK_GENERAL")?.result?.claim || null;
   const verifySignalsButton = document.querySelector("#verify-signals");
@@ -258,11 +279,42 @@ function renderReport(report, submittedInput) {
   const criteria = document.querySelector("#criteria-results");
   criteria.replaceChildren();
   if (!report.acceptance_criteria_text_presence.length) appendText(criteria, "p", "empty-criteria", "No acceptance criteria were supplied.");
-  for (const item of report.acceptance_criteria_text_presence) {
-    const row = document.createElement("div");
+  else {
+    appendText(criteria, "h3", "criteria-heading", "Acceptance criteria · human review");
+    appendText(criteria, "p", "criteria-instruction", "Text presence is checked automatically. Assess whether the deliverable actually meets each criterion; these notes stay in this browser and appear only in exported receipts.");
+  }
+  for (const [index, item] of report.acceptance_criteria_text_presence.entries()) {
+    const row = document.createElement("article");
     row.className = "criterion-item";
-    appendText(row, "span", "", item.criterion);
-    appendText(row, "span", "criterion-status", item.text_presence.replaceAll("_", " "));
+    const copy = document.createElement("div");
+    copy.className = "criterion-copy";
+    appendText(copy, "strong", "", item.criterion);
+    appendText(copy, "span", "criterion-status", `Text presence: ${item.text_presence.replaceAll("_", " ")}`);
+    const review = document.createElement("div");
+    review.className = "criterion-human-review";
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", `Human assessment for ${item.criterion}`);
+    for (const [value, label] of Object.entries(criterionAssessmentLabels)) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      select.append(option);
+    }
+    select.value = report.criterion_assessments[index].status;
+    select.addEventListener("change", () => {
+      latestReport.criterion_assessments[index].status = select.value;
+    });
+    const notes = document.createElement("textarea");
+    notes.maxLength = 1000;
+    notes.rows = 2;
+    notes.placeholder = "Evidence or rationale · local only";
+    notes.setAttribute("aria-label", `Reviewer notes for ${item.criterion}`);
+    notes.value = report.criterion_assessments[index].notes;
+    notes.addEventListener("input", () => {
+      latestReport.criterion_assessments[index].notes = notes.value.slice(0, 1000);
+    });
+    review.append(select, notes);
+    row.append(copy, review);
     criteria.append(row);
   }
   const calls = document.querySelector("#call-results");
@@ -623,6 +675,12 @@ document.querySelector("#download-markdown").addEventListener("click", () => {
       ? report.acceptance_criteria_text_presence.map(item => `- ${item.text_presence}: ${item.criterion}`)
       : ["No acceptance criteria were supplied." ]),
     "",
+    "## Human acceptance-criteria assessment (local annotations)",
+    "",
+    ...(report.criterion_assessments?.length
+      ? report.criterion_assessments.map(item => `- ${criterionAssessmentLabels[item.status] || "Not assessed"}: ${item.criterion}${item.notes ? ` — ${item.notes}` : ""}`)
+      : ["No criterion-level reviewer assessment was recorded."]),
+    "",
     "## Telegraph calls",
     ""
   ];
@@ -680,6 +738,7 @@ document.querySelector("#copy-summary").addEventListener("click", async event =>
     `- Engine-reported total USD: ${latestReport.total_cost_usd ?? "Unavailable"}`,
     ...latestReport.calls.map(item => `- ${item.intent}: ${item.status}; assessment ${item.response_assessment?.status ?? "not assessed"}; signal record ${item.signal_verification?.status ?? "not checked"}; receipt result match ${item.signal_verification?.receipt_result_matches ?? "unavailable"}; cost USD ${item.cost_usd ?? "Unavailable"}; signal ${item.signal_hash ?? "Unavailable"}`),
     ...latestReport.calls.flatMap(item => (item.signal_verification?.recorded_evidence || []).map(source => `  - Source review ${source.reviewer_assessment ?? "not_reviewed"}: ${source.title || source.url || "Source"}`)),
+    ...(latestReport.criterion_assessments || []).map(item => `- Criterion review (local) · ${criterionAssessmentLabels[item.status] || "Not assessed"}: ${item.criterion}${item.notes ? ` — ${item.notes}` : ""}`),
     ...(latestReport.reviewer_assessment ? [
       `- Human reviewer conclusion (local): ${reviewerConclusionLabels[latestReport.reviewer_assessment.conclusion] || "Not assessed"}`,
       ...(latestReport.reviewer_assessment.rationale ? [`- Reviewer rationale: ${latestReport.reviewer_assessment.rationale}`] : [])

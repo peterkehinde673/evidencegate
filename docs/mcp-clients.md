@@ -19,7 +19,7 @@ Never put the key in a repository, a shared config file, or a tool-call argument
 
 ## 2. Install the pinned app command
 
-The public repository exposes an `evidencegate-mcp` command pinned to release tag `v0.1.1`. The first start downloads it from GitHub through npm; later starts use npm's cache. It requires Node.js 20+ and npm. The launcher starts MCP directly and does not need the web server running.
+The public repository exposes an `evidencegate-mcp` command pinned to release tag `v0.2.0`. The first start downloads it from GitHub through npm; later starts use npm's cache. It requires Node.js 20+ and npm. The launcher starts MCP directly and does not need the web server running.
 
 ## OpenClaw
 
@@ -31,7 +31,7 @@ Add a stdio server in OpenClaw's `mcp.servers` configuration. Ensure `npx` is in
     servers: {
       evidencegate: {
         command: "npx",
-        args: ["--yes", "--package=git+https://github.com/peterkehinde673/evidencegate.git#v0.1.1", "evidencegate-mcp"],
+        args: ["--yes", "--package=git+https://github.com/peterkehinde673/evidencegate.git#v0.2.0", "evidencegate-mcp"],
         enabled: true,
         requestTimeoutMs: 150000,
         connectionTimeoutMs: 10000,
@@ -60,7 +60,7 @@ mcp_servers:
     command: npx
     args:
       - --yes
-      - --package=git+https://github.com/peterkehinde673/evidencegate.git#v0.1.1
+      - --package=git+https://github.com/peterkehinde673/evidencegate.git#v0.2.0
       - evidencegate-mcp
     enabled: true
     timeout: 180
