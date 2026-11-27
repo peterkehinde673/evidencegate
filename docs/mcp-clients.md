@@ -17,9 +17,9 @@ chmod 600 "$HOME/.config/telegraph/evidencegate.key"
 
 Never put the key in a repository, a shared config file, or a tool-call argument. The launcher checks that the file is a regular non-symlink file and, on POSIX systems, has no group or other permissions. It emits setup errors to stderr and never prints the key.
 
-## 2. Find the app path
+## 2. Install the pinned app command
 
-Use the absolute path to `scripts/mcp-launcher.mjs` in the configuration below. In a full miner checkout, the path includes `apps/evidence-gate/`; in an app-only checkout, it starts at the app repository root. The launcher starts the MCP server directly; it does not need the app's web server running.
+The public repository exposes an `evidencegate-mcp` command pinned to release tag `v0.1.0`. The first start downloads it from GitHub through npm; later starts use npm's cache. It requires Node.js 20+ and npm. The launcher starts MCP directly and does not need the web server running.
 
 ## OpenClaw
 
@@ -30,8 +30,8 @@ Add a stdio server in OpenClaw's `mcp.servers` configuration. Replace the exampl
   mcp: {
     servers: {
       evidencegate: {
-        command: "node",
-        args: ["/absolute/path/to/evidence-gate/scripts/mcp-launcher.mjs"],
+        command: "npx",
+        args: ["--yes", "--package=git+https://github.com/peterkehinde673/evidencegate.git#v0.1.0", "evidencegate-mcp"],
         enabled: true,
         requestTimeoutMs: 150000,
         connectionTimeoutMs: 10000,
@@ -57,9 +57,11 @@ Add a stdio server to `~/.hermes/config.yaml`. Replace the example path with the
 ```yaml
 mcp_servers:
   evidencegate:
-    command: node
+    command: npx
     args:
-      - /absolute/path/to/evidence-gate/scripts/mcp-launcher.mjs
+      - --yes
+      - --package=git+https://github.com/peterkehinde673/evidencegate.git#v0.1.0
+      - evidencegate-mcp
     enabled: true
     timeout: 180
     connect_timeout: 10
@@ -67,6 +69,10 @@ mcp_servers:
 ```
 
 Restart Hermes and confirm it discovers `mcp_evidencegate_review_agent_work`. Hermes filters the environment passed to stdio servers; the launcher therefore reads the owner-only key file instead of requiring the key in `config.yaml`. See the [Hermes MCP setup](https://github.com/NousResearch/hermes-agent/blob/main/skills/autonomous-ai-agents/hermes-agent/references/native-mcp.md) and [configuration reference](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/reference/mcp-config-reference.md).
+
+### Run from a local checkout instead
+
+If you prefer not to have npm fetch the pinned package, clone the public repository and configure `command: "node"` with the absolute path to `scripts/mcp-launcher.mjs` in OpenClaw, or `command: node` with that path in Hermes. The launcher also works from the app folder inside a full miner checkout.
 
 ## Paid-call approval
 

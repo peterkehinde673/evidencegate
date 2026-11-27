@@ -191,7 +191,7 @@ function normalizeReceipt(receipt) {
   return {
     ...receipt,
     generated_at: parsedDate,
-    mission_label: typeof receipt.mission_label === "string" ? receipt.mission_label : "Mission not recorded",
+    mission_label: typeof receipt.mission_label === "string" ? receipt.mission_label : "Review workflow not recorded",
     miner_id: String(receipt.miner_id ?? "Unavailable"),
     requests_sent: Number.isSafeInteger(receipt.requests_sent) ? receipt.requests_sent : calls.length,
     total_cost_usd: typeof receipt.total_cost_usd === "number" && Number.isFinite(receipt.total_cost_usd) ? receipt.total_cost_usd : null,
@@ -599,7 +599,7 @@ document.querySelector("#download-markdown").addEventListener("click", () => {
   const lines = [
     "# EvidenceGate review receipt",
     "",
-    `- Mission: ${report.mission_label}`,
+    `- Workflow: ${report.mission_label}`,
     ...(report.case_reference ? [`- Case: ${report.case_reference}`] : []),
     `- Review state: ${report.review_status}`,
     `- Miner: ${report.miner_id}`,
@@ -672,7 +672,7 @@ document.querySelector("#copy-summary").addEventListener("click", async event =>
   if (!latestReport) return;
   const lines = [
     `# EvidenceGate review`,
-    `- Mission: ${latestReport.mission_label}`,
+    `- Workflow: ${latestReport.mission_label}`,
     ...(latestReport.case_reference ? [`- Case: ${latestReport.case_reference}`] : []),
     `- Status: ${latestReport.review_status}`,
     `- Miner: ${latestReport.miner_id}`,

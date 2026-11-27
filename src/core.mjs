@@ -3,10 +3,10 @@ import { isIP } from "node:net";
 export const MAX_REQUESTS_PER_REVIEW = 4;
 
 export const MISSION_LABELS = Object.freeze({
-  agent_verification: "Independent agent work verification · Mission 3",
-  enterprise_decision: "Enterprise decision assurance · Mission 1",
-  marketplace_job: "Agent commerce delivery review · Mission 8",
-  creative_quality: "Creative asset evidence review · Mission 5"
+  agent_verification: "Discord opportunity #03 · Independent agent work verification",
+  enterprise_decision: "Discord opportunity #01 · Enterprise decision assurance",
+  marketplace_job: "Discord opportunity #08 · Agent commerce delivery review",
+  creative_quality: "Discord opportunity #05 · Creative asset evidence review"
 });
 
 const CHECK_NAMES = new Set([
@@ -80,7 +80,7 @@ function publicHttpsUrl(value, label) {
 
 function planCalls(input) {
   const mission = input.mission;
-  if (!Object.hasOwn(MISSION_LABELS, mission)) throw fail("Choose one of the available mission workflows.");
+  if (!Object.hasOwn(MISSION_LABELS, mission)) throw fail("Choose one of the available review workflows.");
   const taskBrief = text(input.taskBrief ?? input.task_brief, "Task brief", 8000, true);
   const deliverable = text(input.deliverable, "Agent result or deliverable", 12000, true);
   const reference = text(input.reference ?? input.case_reference, "Case or job reference", 200);

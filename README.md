@@ -6,7 +6,7 @@ It never decides that work passed, approves a marketplace payment, or moves escr
 
 ## Telegraph Discord opportunity fit
 
-The numbered use cases below refer to the Telegraph Discord Track 3 opportunity post. The original post is not bundled with this app source, and these numbers are not Anjoman website mission IDs. EvidenceGate provides a reusable review workflow for these opportunities; the table distinguishes implemented pieces from integrations that are still absent.
+The numbered use cases below refer to the Telegraph Discord opportunity post. The original post is not bundled with this app source, and these numbers are not Anjoman website mission IDs. EvidenceGate provides a reusable review workflow for these opportunities; the table distinguishes implemented pieces from integrations that are still absent.
 
 | Discord opportunity | What this build supports | Integration boundary |
 |---|---|---|

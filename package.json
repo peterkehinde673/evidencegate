@@ -1,8 +1,11 @@
 {
   "name": "telegraph-evidence-gate",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
+  "bin": { "evidencegate-mcp": "scripts/mcp-launcher.mjs" },
+  "files": ["README.md", "docs/", "public/", "scripts/", "src/", "tests/"],
   "scripts": {
     "start": "node src/server.mjs",
     "mcp": "node src/mcp.mjs",
