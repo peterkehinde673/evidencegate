@@ -1,0 +1,13 @@
+# Local API credentials and environment overrides
+.env
+.env.*
+!.env.example
+
+# Local dependencies and runtime artifacts
+node_modules/
+npm-debug.log*
+*.log
+
+# Downloaded receipts can contain private prompts, responses, and signal metadata
+evidencegate-*.json
+evidencegate-*.md

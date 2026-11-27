@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10171b">
+  <title>EvidenceGate · Telegraph</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="EvidenceGate home"><span class="brand-mark">E</span><span>Evidence<span class="brand-light">Gate</span></span></a>
+      <div class="top-meta"><span class="live-dot"></span><span id="connection-status">Checking local service</span><span class="miner-tag">Miner 5530</span></div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow"><span class="eyebrow-line"></span> INDEPENDENT AGENT ASSURANCE</div>
+        <h1>Good work should<br><em>show its evidence.</em></h1>
+        <p class="hero-copy">Review an agent’s delivery against its brief, then run only the Telegraph checks you choose. EvidenceGate returns source results and signal receipts for a human decision.</p>
+        <div class="hero-foot"><span class="hero-number">01 — 05</span><span>One review workspace · five mission paths</span><span class="hero-line"></span></div>
+      </section>
+
+      <section class="workspace" aria-label="Review workspace">
+        <div class="form-column">
+          <div class="section-heading"><span class="section-index">01</span><div><h2>Describe the work</h2><p>Use public or non-sensitive information only.</p></div></div>
+          <form id="review-form">
+            <div class="receipt-import"><div><strong>Already have a receipt?</strong><p>Load a downloaded EvidenceGate JSON file for local review. This does not contact Telegraph.</p></div><button id="load-receipt-button" class="secondary-button" type="button">Load receipt</button><input id="receipt-file" type="file" accept="application/json,.json" hidden><p id="receipt-load-status" role="status" hidden></p></div>
+            <label class="field-label" for="mission">Mission path</label>
+            <select id="mission" name="mission" required>
+              <option value="agent_verification">Independent agent work · Mission 3</option>
+              <option value="enterprise_decision">Enterprise decision assurance · Mission 1</option>
+              <option value="marketplace_job">Marketplace delivery review · Mission 8</option>
+              <option value="creative_quality">Creative asset evidence review · Mission 5</option>
+            </select>
+            <button id="load-suggested" class="suggested-button" type="button">Load suggested checks for this mission</button>
+            <p class="field-hint" id="mission-hint">Check a task result and see what is present, missing, or still needs a person to verify.</p>
+
+            <label class="field-label" for="task-brief">Task brief <span class="required-mark">Required</span></label>
+            <textarea id="task-brief" name="taskBrief" maxlength="8000" rows="4" placeholder="What was the agent asked to do? Include the job requirements or decision question." required></textarea>
+
+            <label class="field-label" for="case-reference">Job or case reference <span class="optional-mark">Optional · keep it non-sensitive</span></label>
+            <input id="case-reference" name="reference" maxlength="200" placeholder="For example: public job ID or supplier review reference">
+
+            <label class="field-label" for="deliverable">Agent result or deliverable <span class="required-mark">Required</span></label>
+            <textarea id="deliverable" name="deliverable" maxlength="12000" rows="6" placeholder="Paste the result, report, or relevant excerpt to review." required></textarea>
+            <div class="field-foot"><span>Brief and result stay local unless pasted into a check field. Criteria checks are literal text matches.</span><span id="deliverable-count">0 / 12,000</span></div>
+
+            <label class="field-label" for="criteria">Acceptance criteria <span class="optional-mark">Optional · one per line</span></label>
+            <textarea id="criteria" name="criteria" maxlength="2400" rows="3" placeholder="For example: Includes the latest filing date&#10;Names the source for the revenue figure"></textarea>
+            <p class="field-hint">EvidenceGate will report whether each exact phrase appears in the submitted text. This is a presence check, not a quality or truth judgment.</p>
+
+            <div class="section-heading section-heading-spaced"><span class="section-index">02</span><div><h2>Choose intelligence checks</h2><p>Each selected check can create a paid request.</p></div></div>
+            <div class="checks-grid">
+              <label class="check-card"><input type="checkbox" name="checks" value="fact_check"><span class="check-indicator"></span><span><strong>Fact Check</strong><small>Up to 3 claims you specify</small></span><span class="check-intent">FACT_CHECK_GENERAL</span></label>
+              <label class="check-card"><input type="checkbox" name="checks" value="web_search"><span class="check-indicator"></span><span><strong>Evidence Search</strong><small>Search one research question</small></span><span class="check-intent">WEB_SEARCH_GENERAL</span></label>
+              <label class="check-card"><input type="checkbox" name="checks" value="security_review"><span class="check-indicator"></span><span><strong>Security Review</strong><small>Review supplied code or config</small></span><span class="check-intent">SECURITY_REVIEW_GENERAL</span></label>
+              <label class="check-card"><input type="checkbox" name="checks" value="content_verification"><span class="check-indicator"></span><span><strong>Content Verification</strong><small>Review supplied content</small></span><span class="check-intent">CONTENT_VERIFICATION_GENERAL</span></label>
+              <label class="check-card"><input type="checkbox" name="checks" value="media_verification"><span class="check-indicator"></span><span><strong>Media Check</strong><small>Verify a public image or video URL</small></span><span class="check-intent">IMAGE / VIDEO_VERIFICATION</span></label>
+            </div>
+
+            <div class="conditional-fields" data-check="fact_check" hidden>
+              <label class="field-label" for="claims">Specific claims to check <span class="optional-mark">One per line · up to 3</span></label>
+              <textarea id="claims" name="claims" maxlength="1500" rows="3" placeholder="Enter testable factual claims from the result, not a general request."></textarea>
+            </div>
+            <div class="conditional-fields" data-check="web_search" hidden>
+              <label class="field-label" for="research-question">Research question</label>
+              <input id="research-question" name="researchQuestion" maxlength="1000" placeholder="What evidence should be found or checked?">
+            </div>
+            <div class="conditional-fields" data-check="security_review" hidden>
+              <label class="field-label" for="security-target">Code or configuration to review</label>
+              <textarea id="security-target" name="securityTarget" maxlength="12000" rows="4" placeholder="Paste only the public, relevant code or configuration excerpt."></textarea>
+            </div>
+            <div class="conditional-fields" data-check="content_verification" hidden>
+              <label class="field-label" for="verification-content">Content to verify</label>
+              <textarea id="verification-content" name="verificationContent" maxlength="8000" rows="4" placeholder="Paste the content that needs verification."></textarea>
+            </div>
+            <div class="conditional-fields" data-check="media_verification" hidden>
+              <div class="field-row">
+                <div><label class="field-label" for="asset-kind">Asset type</label><select id="asset-kind" name="assetKind"><option value="image">Image</option><option value="video">Video</option></select></div>
+                <div class="grow"><label class="field-label" for="asset-url">Public HTTPS asset URL</label><input id="asset-url" name="assetUrl" maxlength="2048" placeholder="https://example.com/asset.jpg"></div>
+              </div>
+              <p class="field-hint">The asset URL is sent to Telegraph. Use a public URL you trust; local-address checks cannot verify DNS destinations. The response does not certify brand compliance, editing history, or every frame.</p>
+            </div>
+
+            <div class="cost-notice">
+              <span class="notice-icon">₮</span><div><strong>Paid requests · no automatic retry</strong><p>Telegraph may charge for successful calls. An error or timeout may still be processed upstream. EvidenceGate never retries, and each review is capped at four requests.</p></div>
+            </div>
+            <label class="consent-row"><input id="paid-consent" type="checkbox"><span>I understand that submitting sends the selected data to Telegraph and may incur charges.</span></label>
+            <button id="submit-button" class="submit-button" type="submit"><span>Run selected checks</span><span class="button-arrow">↗</span></button>
+            <p class="form-error" id="form-error" role="alert" hidden></p>
+          </form>
+        </div>
+
+        <aside class="side-column">
+          <div class="side-card mission-card"><div class="side-overline">THE WORKFLOW</div><div class="mission-step"><span>01</span><div><strong>State the job</strong><small>Brief, deliverable, acceptance criteria</small></div></div><div class="step-rule"></div><div class="mission-step"><span>02</span><div><strong>Request evidence</strong><small>Only the checks you explicitly select</small></div></div><div class="step-rule"></div><div class="mission-step"><span>03</span><div><strong>Decide with context</strong><small>Signals support a human review</small></div></div></div>
+          <div class="side-card mission-map"><div class="side-overline">MISSION FIT</div><div class="mission-row"><span class="mission-dot active"></span><span><b>03</b> Agent work verification</span><small>CORE</small></div><div class="mission-row"><span class="mission-dot"></span><span><b>01</b> Enterprise decisions</span><small>WORKFLOW</small></div><div class="mission-row"><span class="mission-dot"></span><span><b>08</b> Marketplace delivery</span><small>WORKFLOW</small></div><div class="mission-row"><span class="mission-dot"></span><span><b>05</b> Creative asset review</span><small>LIMITED</small></div><div class="mission-row"><span class="mission-dot active"></span><span><b>19</b> OpenClaw via MCP</span><small>AVAILABLE</small></div><p class="map-note">Mission paths organize the review. This local build does not connect Tencent ADP or Virtuals ACP accounts, move escrow, or generate media.</p></div>
+          <div class="privacy-note"><span class="lock-icon">◈</span><p><strong>Local by default.</strong> The app does not save reviews. Your browser sends chosen input to this local server, which sends selected checks to Telegraph. Avoid secrets and confidential material.</p></div>
+        </aside>
+      </section>
+
+      <section id="results" class="results" hidden aria-live="polite">
+        <div class="results-top"><div><div class="eyebrow"><span class="eyebrow-line"></span> REVIEW RECEIPT</div><h2 id="results-title">Results need human review</h2><p id="results-subtitle"></p></div><div class="result-actions"><button id="verify-signals" class="secondary-button" type="button" hidden>Verify signal records · read-only</button><button id="download-json" class="secondary-button" type="button">Download JSON</button><button id="download-markdown" class="secondary-button" type="button">Download Markdown</button><button id="copy-summary" class="secondary-button" type="button">Copy summary</button></div></div>
+        <p id="signal-verify-status" role="status" hidden></p>
+        <label class="export-context"><input id="include-context" type="checkbox"><span>Include the brief, deliverable, and criteria in downloads. This stays local until you download the file.</span></label>
+        <div id="followup-suggestion" class="followup-suggestion" hidden><div><strong>Fact Check returned insufficient evidence.</strong><p id="followup-copy">You can prepare a separate evidence search for the claim. This will not send a request yet.</p></div><button id="prepare-followup" class="secondary-button" type="button">Prepare web search</button></div>
+        <section class="reviewer-assessment" aria-labelledby="reviewer-assessment-title">
+          <div><strong id="reviewer-assessment-title">Your review conclusion · local only</strong><p>Record your own assessment. This does not change the Miner response or mark a task as passed.</p></div>
+          <label class="field-label" for="reviewer-conclusion">Conclusion</label>
+          <select id="reviewer-conclusion">
+            <option value="not_assessed">Not assessed</option>
+            <option value="supports">Supports the claim or delivery</option>
+            <option value="mixed">Mixed evidence</option>
+            <option value="contradicts">Contradicts the claim or delivery</option>
+            <option value="insufficient_evidence">Insufficient evidence</option>
+            <option value="inconclusive">Inconclusive / needs more review</option>
+          </select>
+          <label class="field-label" for="reviewer-rationale">Rationale or review notes <span class="optional-mark">Optional · up to 3,000 characters</span></label>
+          <textarea id="reviewer-rationale" maxlength="3000" rows="3" placeholder="Note the evidence you reviewed and why you reached this conclusion."></textarea>
+          <p class="reviewer-save-status" id="reviewer-save-status" role="status">Reviewer notes are included only if you download or copy this receipt.</p>
+        </section>
+        <div id="criteria-results" class="criteria-results"></div>
+        <div id="call-results" class="call-results"></div>
+        <p class="results-disclaimer">A returned response means the Engine returned data. It does not mean the task passed, the evidence is complete, or a marketplace payment should be approved.</p>
+      </section>
+    </main>
+    <footer><span>EVIDENCEGATE <i>×</i> TELEGRAPH</span><span>Human decision · evidence first</span></footer>
+  </div>
+</body>
+</html>
