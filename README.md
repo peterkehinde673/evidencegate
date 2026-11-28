@@ -12,7 +12,7 @@ The numbered use cases below refer to the Telegraph Discord opportunity post. Th
 |---|---|---|
 | 3 · Independent Enterprise Agent Verification | A task brief, deliverable, literal criteria-presence checklist, and optional specific Telegraph evidence checks. | Human review is required. It is not an autonomous pass/fail evaluator. |
 | 1 · Enterprise Decision Assurance | A supplier/counterparty workflow using selected web-search and fact-check requests. | No Tencent ADP account or agent API integration is included yet. |
-| 8 · Independent Agent Commerce Evaluation | A marketplace job brief, non-sensitive job reference, and result can be reviewed before a human decides whether to accept it. | No Virtuals ACP job import, escrow approval, payment, or wallet operation. |
+| 8 · Independent Agent Commerce Evaluation | Import a user-exported Virtuals ACP v2 job history, compare the latest deliverable with reviewer-supplied criteria, and record a local human assessment. | The import is user-provided and is not independently authenticated or chain-verified. No ACP API connection, escrow approval, payment, or wallet operation. |
 | 5 · Independent Creative Quality Assurance | A public image or video URL can be sent to the corresponding registered Telegraph media Intent. | This does not generate media or certify brand compliance, factual claims, editing history, or every video frame. No BytePlus API is called. |
 | 19 · OpenClaw/Hermes Native Telegraph Integration | A stdio MCP tool, `review_agent_work`, reuses the same bounded review engine. | MCP provides the agent interface; it does not supply Tencent, Virtuals, or BytePlus credentials. |
 
@@ -31,6 +31,12 @@ An existing EvidenceGate JSON receipt can be loaded in the browser to review it 
 Reviewers can assess each acceptance criterion as met, partially met, unmet, or unable to verify, and can record evidence notes and an overall conclusion. For image and video checks, they can open the submitted public asset in a separate tab and inspect it against the task requirements. EvidenceGate does not score visual quality or verify every frame. Annotations stay in page memory until the receipt is downloaded or copied. The reviewer can separately choose **Save on this device** to keep the receipt and annotations in browser storage; that action omits the task brief and deliverable, asks for confirmation, and does not contact Telegraph. Saved receipts may still contain criteria, case references, provider results, source excerpts, and reviewer notes. Browser storage is not encrypted or synchronized, and users can delete individual entries or clear the library. These annotations do not modify the Miner’s answer or declare that work passed.
 
 When Fact Check has insufficient evidence, the page can prepare a separate `WEB_SEARCH_GENERAL` request using the same claim. It only fills the form; it does not call Telegraph. The user must review it, reconfirm the paid-request notice, and submit separately.
+
+### Virtuals ACP job-history import · opportunity #08
+
+The page can load a JSON history exported by the authenticated Virtuals ACP CLI. From a terminal where that CLI is already configured, run `acp job history --job-id <id> --chain-id <chain> --json`, save the JSON output, and select **Load ACP JSON**. EvidenceGate copies the first requirement message, the latest deliverable message, job identifiers, reported status, and entry counts into the local review. Add your own acceptance criteria; the app does not infer them from the requirement.
+
+The import makes no network request and does not read ACP credentials. EvidenceGate does not authenticate the selected file, verify its chain state, or call ACP actions. The local text-presence indicator is not proof of fulfillment. See [Virtuals ACP import notes](docs/virtuals-acp-import.md) for the accepted format and limits.
 
 Each review is capped at four requests. Requests run sequentially, timeout after 25 seconds, and are never retried automatically. A failed or timed-out request may still have reached the upstream service and may be billable. Receipts retain the runtime request URL, available HTTP status, `CF-Ray` and request-ID headers, plus the original transport exception and cause when available. URL credentials, query values, authorization tokens, and the request body are omitted or redacted. Redirects are not followed, so a redirect response can be reported without forwarding the API key.
 
@@ -84,4 +90,4 @@ The stdio server exposes `review_agent_work` for OpenClaw and Hermes. Use the ow
 
 ## Current scope
 
-This app-only public repository contains the EvidenceGate source; the miner repository is separate. The app still runs locally. Tencent ADP and Virtuals ACP are not connected, no wallet or escrow actions are implemented, and no public deployment is configured. Those integrations need their own credentials, platform-specific consent, and a separately reviewed implementation before they can be represented as live features.
+This app-only public repository contains the EvidenceGate source; the miner repository is separate. The app still runs locally. Tencent ADP and Virtuals ACP are not directly connected: ACP history is imported from a user-exported CLI file only. No wallet or escrow actions are implemented, and no public deployment is configured. Those integrations need their own credentials, platform-specific consent, and a separately reviewed implementation before they can be represented as live features.

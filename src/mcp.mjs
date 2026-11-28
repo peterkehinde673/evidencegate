@@ -65,7 +65,7 @@ async function dispatch(message) {
       result: {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "telegraph-evidence-gate", version: "0.3.0" },
+        serverInfo: { name: "telegraph-evidence-gate", version: "0.4.0" },
         instructions: "This tool spends the configured Anjoman balance. Obtain human approval before each call and set confirm_paid_requests=true only after approval. Outputs are advisory and require human review."
       }
     });

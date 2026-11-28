@@ -9,6 +9,7 @@ let latestReport = null;
 let latestInput = null;
 let latestClaim = null;
 let latestReviewId = null;
+let latestAcpImport = null;
 const reviewLibraryKey = "evidencegate.review-library.v1";
 const reviewLibraryMaxEntries = 8;
 const reviewLibraryMaxEntryChars = 300_000;
@@ -174,6 +175,61 @@ function inputFromReceipt(report) {
     assetKind: typeof checks.asset_kind === "string" ? checks.asset_kind : "image",
     assetUrl: typeof checks.asset_url === "string" ? checks.asset_url : "",
     checks: Array.isArray(context.selected_checks) ? context.selected_checks : []
+  };
+}
+
+function formatAcpContent(content) {
+  try { return JSON.stringify(JSON.parse(content), null, 2); }
+  catch { return content; }
+}
+
+function parseAcpJobHistory(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("That file is not an ACP job-history JSON object.");
+  if (value.error) throw new Error(`ACP CLI returned an error: ${String(value.error).slice(0, 300)}`);
+  if (value.protocol !== "v2" || value.legacy === true) throw new Error("EvidenceGate imports current Virtuals ACP v2 job history only. Run `acp job history --job-id <id> --chain-id <chain> --json`.");
+  const jobId = String(value.jobId ?? "").trim();
+  const chainId = Number(value.chainId);
+  if (!jobId || jobId.length > 120 || !Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("The ACP export needs a jobId and a positive chainId.");
+  const allowedStatuses = new Set(["open", "budget_set", "funded", "submitted", "completed", "rejected", "expired"]);
+  const status = typeof value.status === "string" ? value.status.toLowerCase() : "";
+  if (!allowedStatuses.has(status)) throw new Error("The ACP export has an unrecognized v2 job status.");
+  if (!Array.isArray(value.entries) || value.entries.length > 2000) throw new Error("The ACP export must include at most 2,000 job-history entries.");
+  const entries = value.entries;
+  for (const entry of entries) {
+    const validSystem = entry && entry.kind === "system" && entry.event && typeof entry.event.type === "string";
+    const validMessage = entry && entry.kind === "message" && typeof entry.contentType === "string" && typeof entry.content === "string";
+    if (!validSystem && !validMessage) throw new Error("The ACP export contains an entry outside the documented v2 system/message format.");
+    if (validMessage && entry.content.length > 500_000) throw new Error("An ACP message is too large to import safely.");
+  }
+  const requirementMessages = entries.filter(entry => entry.kind === "message" && entry.contentType === "requirement");
+  const deliverableMessages = entries.filter(entry => entry.kind === "message" && entry.contentType === "deliverable");
+  const requirement = requirementMessages[0]?.content || "";
+  const deliverable = deliverableMessages.at(-1)?.content || "";
+  const requirementText = requirement
+    ? `Requirements from the ACP requirement message:\n${formatAcpContent(requirement)}`
+    : "No ACP requirement message was found in the imported history. Add the task brief manually before requesting any paid checks.";
+  const taskBrief = [
+    `Virtuals ACP v2 job ${jobId} on chain ${chainId}.`,
+    `Job status in the imported CLI output: ${status}.`,
+    requirementText
+  ].join("\n\n");
+  if (taskBrief.length > 8000) throw new Error("The imported requirements exceed EvidenceGate's 8,000-character task-brief field. No content was truncated.");
+  if (deliverable.length > 12_000) throw new Error("The imported deliverable exceeds EvidenceGate's 12,000-character field. No content was truncated; load a shorter review excerpt.");
+  return {
+    metadata: {
+      source: "Virtuals ACP CLI job history",
+      protocol: "v2",
+      job_id: jobId,
+      chain_id: chainId,
+      status,
+      entry_count: entries.length,
+      requirement_message_count: requirementMessages.length,
+      deliverable_message_count: deliverableMessages.length,
+      imported_at: new Date().toISOString(),
+      provenance: "Loaded from user-selected CLI JSON; not independently authenticated by EvidenceGate"
+    },
+    taskBrief,
+    deliverable
   };
 }
 
@@ -351,11 +407,18 @@ function renderReport(report, submittedInput, reviewId = null) {
     PARTIAL_RESULTS_REVIEW_REQUIRED: "Some checks did not return",
     INSUFFICIENT_EVIDENCE_REVIEW_REQUIRED: "Returned results lack sufficient evidence"
   };
-  document.querySelector("#results-title").textContent = statusTitles[report.review_status] || "Review these results carefully";
-  const reportedCost = report.total_cost_usd === null ? "cost unavailable" : `reported total USD ${report.total_cost_usd}`;
+  document.querySelector("#results-title").textContent = report.acp_job
+    ? `ACP job ${report.acp_job.job_id} needs human review`
+    : statusTitles[report.review_status] || "Review these results carefully";
+  const reportedCost = report.requests_sent === 0
+    ? "no paid checks"
+    : report.total_cost_usd === null
+      ? "cost unavailable"
+      : `reported total USD ${report.total_cost_usd}`;
   const caseReference = report.case_reference ? ` · Case ${report.case_reference}` : "";
   const generatedAt = Number.isFinite(Date.parse(report.generated_at)) ? new Date(report.generated_at).toLocaleString() : "time unavailable";
-  document.querySelector("#results-subtitle").textContent = `${report.mission_label}${caseReference} · Miner ${report.miner_id} · ${report.requests_sent} request${report.requests_sent === 1 ? "" : "s"} · ${reportedCost} · ${generatedAt}`;
+  const targetLabel = report.acp_job ? "ACP job import · no Miner request" : `Miner ${report.miner_id}`;
+  document.querySelector("#results-subtitle").textContent = `${report.mission_label}${caseReference} · ${targetLabel} · ${report.requests_sent} request${report.requests_sent === 1 ? "" : "s"} · ${reportedCost} · ${generatedAt}`;
   const reviewerAssessment = normalizeReviewerAssessment(report.reviewer_assessment);
   document.querySelector("#reviewer-conclusion").value = reviewerAssessment?.conclusion || "not_assessed";
   document.querySelector("#reviewer-rationale").value = reviewerAssessment?.rationale || "";
@@ -371,6 +434,15 @@ function renderReport(report, submittedInput, reviewId = null) {
   }
   const criteria = document.querySelector("#criteria-results");
   criteria.replaceChildren();
+  if (report.acp_job) {
+    const acpCard = document.createElement("div");
+    acpCard.className = "acp-import-summary";
+    appendText(acpCard, "strong", "", "Virtuals ACP v2 job history · imported from local CLI JSON");
+    appendText(acpCard, "p", "", `Job ${report.acp_job.job_id} · chain ${report.acp_job.chain_id} · reported status ${report.acp_job.status} · ${report.acp_job.entry_count} history entries`);
+    appendText(acpCard, "p", "", `${report.acp_job.requirement_message_count} requirement message(s) · ${report.acp_job.deliverable_message_count} deliverable message(s)`);
+    appendText(acpCard, "p", "", "EvidenceGate did not authenticate this file or independently verify the chain state. No ACP payment or job action was taken.");
+    criteria.append(acpCard);
+  }
   if (!report.acceptance_criteria_text_presence.length) appendText(criteria, "p", "empty-criteria", "No acceptance criteria were supplied.");
   else {
     appendText(criteria, "h3", "criteria-heading", "Acceptance criteria · human review");
@@ -559,6 +631,7 @@ function renderReport(report, submittedInput, reviewId = null) {
     if (item.result !== undefined && item.result !== null) appendText(card, "pre", "call-result", JSON.stringify(item.result, null, 2));
     if (item.result === null && !item.error) appendText(card, "p", "call-error", "The Engine returned no recognized result field; inspect the response receipt before drawing a conclusion.");
   }
+  if (!report.calls.length && report.acp_job) appendText(calls, "p", "empty-criteria", "This is a local review only. No Telegraph check or paid request was made.");
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -597,6 +670,10 @@ receiptFile.addEventListener("change", async () => {
     if (file.size > 512 * 1024) throw new Error("Receipt file must be 512 KB or smaller.");
     const receipt = normalizeReceipt(JSON.parse(await file.text()));
     const context = inputFromReceipt(receipt);
+    latestAcpImport = null;
+    document.querySelector("#review-acp-locally").disabled = true;
+    document.querySelector("#clear-acp-import").disabled = true;
+    document.querySelector("#acp-import-status").hidden = true;
     renderReport(receipt, context);
     status.textContent = "Receipt loaded in this browser. No Telegraph request was sent.";
   } catch (error) {
@@ -607,11 +684,86 @@ receiptFile.addEventListener("change", async () => {
   }
 });
 
+const acpFile = document.querySelector("#acp-file");
+document.querySelector("#load-acp-button").addEventListener("click", () => acpFile.click());
+acpFile.addEventListener("change", async () => {
+  const file = acpFile.files?.[0];
+  if (!file) return;
+  latestAcpImport = null;
+  document.querySelector("#review-acp-locally").disabled = true;
+  document.querySelector("#clear-acp-import").disabled = true;
+  const status = document.querySelector("#acp-import-status");
+  status.hidden = false;
+  status.classList.remove("load-error");
+  try {
+    if (file.size > 2 * 1024 * 1024) throw new Error("ACP history file must be 2 MB or smaller.");
+    const imported = parseAcpJobHistory(JSON.parse(await file.text()));
+    latestAcpImport = imported.metadata;
+    mission.value = "marketplace_job";
+    document.querySelector("#task-brief").value = imported.taskBrief;
+    document.querySelector("#case-reference").value = `ACP v2 job ${imported.metadata.job_id} · chain ${imported.metadata.chain_id}`;
+    document.querySelector("#deliverable").value = imported.deliverable;
+    document.querySelector("#deliverable-count").textContent = `${imported.deliverable.length.toLocaleString()} / 12,000`;
+    document.querySelector("#criteria").value = "";
+    for (const check of checks) check.checked = false;
+    document.querySelector("#paid-consent").checked = false;
+    document.querySelector("#review-acp-locally").disabled = false;
+    document.querySelector("#clear-acp-import").disabled = false;
+    const deliverableNote = imported.metadata.deliverable_message_count
+      ? " The latest deliverable message was copied into the form."
+      : " No deliverable message was found; add the submitted work before reviewing it.";
+    status.textContent = `Loaded ACP job ${imported.metadata.job_id} on chain ${imported.metadata.chain_id} with status ${imported.metadata.status}. Fields are local; no request was sent.${deliverableNote} Add your own acceptance criteria; they are not inferred from the job requirement.`;
+    updateFormState();
+  } catch (error) {
+    status.classList.add("load-error");
+    status.textContent = error.message || "Could not read this ACP job-history file.";
+  } finally {
+    acpFile.value = "";
+  }
+});
+
+document.querySelector("#clear-acp-import").addEventListener("click", () => {
+  latestAcpImport = null;
+  document.querySelector("#review-acp-locally").disabled = true;
+  document.querySelector("#clear-acp-import").disabled = true;
+  const status = document.querySelector("#acp-import-status");
+  status.hidden = false;
+  status.classList.remove("load-error");
+  status.textContent = "ACP source attribution cleared. The populated form fields remain; no data was sent.";
+});
+
+document.querySelector("#review-acp-locally").addEventListener("click", () => {
+  if (!latestAcpImport) return;
+  const data = readForm();
+  const criteria = nonEmptyLines(data.criteria);
+  const deliverableText = data.deliverable.toLocaleLowerCase();
+  const report = {
+    application: "EvidenceGate",
+    generated_at: new Date().toISOString(),
+    mission_label: "Discord opportunity #08 · ACP job delivery review",
+    case_reference: data.reference || `ACP v2 job ${latestAcpImport.job_id}`,
+    miner_id: "Not called",
+    review_status: "HUMAN_REVIEW_REQUIRED",
+    interpretation: "This is a local human review of user-imported ACP CLI data. EvidenceGate did not authenticate the import or independently verify chain state. It did not send a paid request or take an ACP job action.",
+    acceptance_criteria_text_presence: criteria.map(criterion => ({
+      criterion,
+      text_presence: deliverableText.includes(criterion.toLocaleLowerCase()) ? "present_in_deliverable" : "not_found_in_deliverable"
+    })),
+    criterion_assessments: [],
+    requests_sent: 0,
+    total_cost_usd: null,
+    acp_job: structuredClone(latestAcpImport),
+    calls: []
+  };
+  renderReport(report, { ...data, checks: [] });
+});
+
 document.querySelector("#save-review-local").addEventListener("click", () => {
   if (!latestReport) return;
   const status = document.querySelector("#local-save-status");
   const action = latestReviewId ? "update this saved receipt" : "save this receipt";
-  if (!window.confirm(`Save the Telegraph receipt and reviewer annotations in this browser? This will ${action}. The task brief and deliverable will be omitted, but criteria, case references, provider results, source excerpts, and reviewer notes may remain. Browser storage is not encrypted; avoid sensitive data.`)) return;
+  const recordType = latestReport.acp_job ? "ACP job review" : "Telegraph receipt";
+  if (!window.confirm(`Save this ${recordType} and reviewer annotations in this browser? This will ${action}. The task brief and deliverable will be omitted, but criteria, case references, provider results, source excerpts, and reviewer notes may remain. Browser storage is not encrypted; avoid sensitive data.`)) return;
   try {
     const report = structuredClone(latestReport);
     delete report.local_context;
@@ -678,7 +830,7 @@ form.addEventListener("submit", async event => {
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || `Request failed with HTTP ${response.status}.`);
-    renderReport(body, data);
+    renderReport(latestAcpImport ? { ...body, acp_job: structuredClone(latestAcpImport) } : body, data);
   } catch (error) {
     showError(error.message || "EvidenceGate could not complete the request.");
   } finally {
@@ -805,12 +957,25 @@ document.querySelector("#download-markdown").addEventListener("click", () => {
     `- Workflow: ${report.mission_label}`,
     ...(report.case_reference ? [`- Case: ${report.case_reference}`] : []),
     `- Review state: ${report.review_status}`,
-    `- Miner: ${report.miner_id}`,
+    `- ${report.acp_job ? "Source" : "Miner"}: ${report.acp_job ? `Virtuals ACP job ${report.acp_job.job_id} · chain ${report.acp_job.chain_id} · imported status ${report.acp_job.status}` : report.miner_id}`,
     `- Requests sent: ${report.requests_sent}`,
     `- Engine-reported total cost USD: ${report.total_cost_usd ?? "Unavailable"}`,
     `- Created: ${report.generated_at}`,
     "",
     report.interpretation,
+    ...(report.acp_job ? [
+      "",
+      "## Virtuals ACP v2 job history import",
+      "",
+      `- Job ID: ${report.acp_job.job_id}`,
+      `- Chain ID: ${report.acp_job.chain_id}`,
+      `- Status in imported CLI output: ${report.acp_job.status}`,
+      `- History entries: ${report.acp_job.entry_count}`,
+      `- Requirement messages: ${report.acp_job.requirement_message_count}`,
+      `- Deliverable messages: ${report.acp_job.deliverable_message_count}`,
+      `- Imported at: ${report.acp_job.imported_at}`,
+      "- User-selected CLI data; EvidenceGate did not authenticate this file or independently verify chain state."
+    ] : []),
     ...(report.reviewer_assessment ? [
       "",
       "## Human reviewer conclusion (local annotation)",
@@ -833,7 +998,8 @@ document.querySelector("#download-markdown").addEventListener("click", () => {
       : ["No criterion-level reviewer assessment was recorded."]),
     "",
     "## Telegraph calls",
-    ""
+    "",
+    ...(!report.calls.length ? ["No Telegraph requests were made for this local ACP review.", ""] : [])
   ];
   for (const item of report.calls) {
     lines.push(`### ${item.intent}`, "", `- Request status: ${item.status}`, `- Response assessment: ${item.response_assessment?.status ?? "Not assessed by EvidenceGate"}`, `- Scorer: ${item.served_by ?? "Unavailable"}`, `- Cost USD: ${item.cost_usd ?? "Unavailable"}`, `- Signal: ${item.signal_hash ?? "Unavailable"}`, `- Response time: ${item.elapsed_ms ?? "Unavailable"} ms`);
@@ -884,7 +1050,7 @@ document.querySelector("#copy-summary").addEventListener("click", async event =>
     `- Workflow: ${latestReport.mission_label}`,
     ...(latestReport.case_reference ? [`- Case: ${latestReport.case_reference}`] : []),
     `- Status: ${latestReport.review_status}`,
-    `- Miner: ${latestReport.miner_id}`,
+    `- ${latestReport.acp_job ? "Source" : "Miner"}: ${latestReport.acp_job ? `Virtuals ACP job ${latestReport.acp_job.job_id} · chain ${latestReport.acp_job.chain_id} · imported status ${latestReport.acp_job.status}` : latestReport.miner_id}`,
     `- Requests: ${latestReport.requests_sent}`,
     `- Engine-reported total USD: ${latestReport.total_cost_usd ?? "Unavailable"}`,
     ...latestReport.calls.map(item => `- ${item.intent}: ${item.status}; assessment ${item.response_assessment?.status ?? "not assessed"}; signal record ${item.signal_verification?.status ?? "not checked"}; receipt result match ${item.signal_verification?.receipt_result_matches ?? "unavailable"}; cost USD ${item.cost_usd ?? "Unavailable"}; signal ${item.signal_hash ?? "Unavailable"}`),
